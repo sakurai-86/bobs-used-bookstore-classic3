@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Linq;
 using System.Threading.Tasks;
 using Bookstore.Domain;
+using Microsoft.EntityFrameworkCore;
 
 namespace Bookstore.Data
 {
@@ -17,9 +17,9 @@ namespace Bookstore.Data
 
         public int TotalPages { get; private set; }
 
-        private PaginatedList(){ }
+        private PaginatedList() { }
 
-        public PaginatedList(IQueryable<T> source, int pageIndex, int pageSize) 
+        public PaginatedList(IQueryable<T> source, int pageIndex, int pageSize)
         {
             this.source = source;
             this.pageIndex = pageIndex;

@@ -1,15 +1,28 @@
 ﻿using Bookstore.Domain.Books;
 using Bookstore.Domain.ReferenceData;
+using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
-using System.Data.Entity;
 
 namespace Bookstore.Data
 {
-    public class BookstoreDbInitializer : DropCreateDatabaseIfModelChanges<ApplicationDbContext>
+    /// <summary>
+    /// EF Core migration from EF6 DropCreateDatabaseIfModelChanges seed.
+    /// In EF Core, seeding is done via HasData() in OnModelCreating or via
+    /// a custom initializer called during application startup.
+    /// This class provides a static Seed method that can be called after
+    /// Database.EnsureCreated() / Migrate() to populate initial reference data.
+    /// </summary>
+    public static class BookstoreDbInitializer
     {
-        protected override void Seed(ApplicationDbContext context)
+        public static void Seed(ApplicationDbContext context)
         {
-            var referenceDataItems = new List<ReferenceDataItem> {
+            context.Database.EnsureCreated();
+
+            // Only seed if the table is empty
+            if (context.ReferenceData.AnyAsync().GetAwaiter().GetResult()) return;
+
+            var referenceDataItems = new List<ReferenceDataItem>
+            {
                 new ReferenceDataItem(ReferenceDataType.BookType, "Hardcover") { Id = 1 },
                 new ReferenceDataItem(ReferenceDataType.BookType, "Trade Paperback") { Id = 2 },
                 new ReferenceDataItem(ReferenceDataType.BookType, "Mass Market Paperback") { Id = 3 },
@@ -21,27 +34,28 @@ namespace Bookstore.Data
 
                 new ReferenceDataItem(ReferenceDataType.Genre, "Biographies") { Id = 8 },
                 new ReferenceDataItem(ReferenceDataType.Genre, "Children's Books") { Id = 9 },
-                new ReferenceDataItem( ReferenceDataType.Genre, "History") { Id = 10 },
-                new ReferenceDataItem( ReferenceDataType.Genre, "Literature & Fiction") { Id = 11 },
-                new ReferenceDataItem( ReferenceDataType.Genre, "Mystery, Thriller & Suspense") { Id = 12 },
-                new ReferenceDataItem( ReferenceDataType.Genre, "Science Fiction & Fantasy") { Id = 13 },
-                new ReferenceDataItem( ReferenceDataType.Genre, "Travel") { Id = 14 },
+                new ReferenceDataItem(ReferenceDataType.Genre, "History") { Id = 10 },
+                new ReferenceDataItem(ReferenceDataType.Genre, "Literature & Fiction") { Id = 11 },
+                new ReferenceDataItem(ReferenceDataType.Genre, "Mystery, Thriller & Suspense") { Id = 12 },
+                new ReferenceDataItem(ReferenceDataType.Genre, "Science Fiction & Fantasy") { Id = 13 },
+                new ReferenceDataItem(ReferenceDataType.Genre, "Travel") { Id = 14 },
 
-                new ReferenceDataItem( ReferenceDataType.Publisher, "Arcadia Books") { Id = 15 },
-                new ReferenceDataItem( ReferenceDataType.Publisher, "Astral Publishing") { Id = 16 },
-                new ReferenceDataItem( ReferenceDataType.Publisher, "Moonlight Publishing") { Id = 17 },
-                new ReferenceDataItem( ReferenceDataType.Publisher, "Dreamscape Press") { Id = 18 },
-                new ReferenceDataItem( ReferenceDataType.Publisher, "Enchanted Library") { Id = 19 },
-                new ReferenceDataItem( ReferenceDataType.Publisher, "Fantasia House") { Id = 20 },
-                new ReferenceDataItem( ReferenceDataType.Publisher, "Horizon Books") { Id = 21 },
-                new ReferenceDataItem( ReferenceDataType.Publisher, "Infinity Press") { Id = 22 },
-                new ReferenceDataItem( ReferenceDataType.Publisher, "Paradigm Publishing") { Id = 23 },
-                new ReferenceDataItem( ReferenceDataType.Publisher, "Aurora Publishing") { Id = 24 }
-           };
+                new ReferenceDataItem(ReferenceDataType.Publisher, "Arcadia Books") { Id = 15 },
+                new ReferenceDataItem(ReferenceDataType.Publisher, "Astral Publishing") { Id = 16 },
+                new ReferenceDataItem(ReferenceDataType.Publisher, "Moonlight Publishing") { Id = 17 },
+                new ReferenceDataItem(ReferenceDataType.Publisher, "Dreamscape Press") { Id = 18 },
+                new ReferenceDataItem(ReferenceDataType.Publisher, "Enchanted Library") { Id = 19 },
+                new ReferenceDataItem(ReferenceDataType.Publisher, "Fantasia House") { Id = 20 },
+                new ReferenceDataItem(ReferenceDataType.Publisher, "Horizon Books") { Id = 21 },
+                new ReferenceDataItem(ReferenceDataType.Publisher, "Infinity Press") { Id = 22 },
+                new ReferenceDataItem(ReferenceDataType.Publisher, "Paradigm Publishing") { Id = 23 },
+                new ReferenceDataItem(ReferenceDataType.Publisher, "Aurora Publishing") { Id = 24 }
+            };
 
             context.ReferenceData.AddRange(referenceDataItems);
 
-            var books = new List<Book> {            
+            var books = new List<Book>
+            {
                 new Book("2020: The Apocalypse", "Li Juan", "6556784356", 15, 1, 13, 5, 10.95M, 25, null, null, "/Content/Images/coverimages/apocalypse.png") { Id = 1 },
                 new Book("Children Of Iron", "Nikki Wolf", "7665438976", 16, 1, 11, 6, 13.95M, 3, null, null, "/Content/Images/coverimages/childrenofiron.png") { Id = 2 },
                 new Book("Gold In The Dark", "Richard Roe", "5442280765", 17, 1, 13, 5, 6.50M, 10, null, null, "/Content/Images/coverimages/goldinthedark.png") { Id = 3 },

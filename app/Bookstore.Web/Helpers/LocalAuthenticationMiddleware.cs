@@ -1,73 +1,81 @@
 ﻿using System;
-using Microsoft.Owin;
 using System.Security.Claims;
 using System.Threading.Tasks;
-using System.Web;
 using Bookstore.Domain.Customers;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http;
 
 namespace Bookstore.Web.Helpers
 {
-    public class LocalAuthenticationMiddleware : OwinMiddleware
+    public class LocalAuthenticationMiddleware : IMiddleware
     {
         private const string UserId = "FB6135C7-1464-4A72-B74E-4B63D343DD09";
+        private const string CookieName = "LocalAuthentication";
 
         private readonly ICustomerService _customerService;
 
-        public LocalAuthenticationMiddleware(OwinMiddleware next, ICustomerService customerService) : base(next)
+        public LocalAuthenticationMiddleware(ICustomerService customerService)
         {
             _customerService = customerService;
         }
 
-        public override async Task Invoke(IOwinContext context)
+        public async Task InvokeAsync(HttpContext context, RequestDelegate next)
         {
-            if (context.Request.Path.Value.StartsWith("/Authentication/Login"))
+            if (context.Request.Path.StartsWithSegments("/Authentication/Login"))
             {
-                CreateClaimsPrincipal(context);
+                var principal = CreateClaimsPrincipal();
 
-                await SaveCustomerDetailsAsync();
+                await context.SignInAsync(
+                    CookieAuthenticationDefaults.AuthenticationScheme,
+                    principal,
+                    new AuthenticationProperties
+                    {
+                        ExpiresUtc = DateTimeOffset.UtcNow.AddDays(1),
+                        IsPersistent = true
+                    });
 
-                var userCookie = new HttpCookie("LocalAuthentication") { Expires = DateTime.Now.AddDays(1) };
-
-                HttpContext.Current.Response.Cookies.Add(userCookie);
+                await SaveCustomerDetailsAsync(principal);
 
                 context.Response.Redirect("/");
+                return;
             }
-            else if (HttpContext.Current.Request.Cookies["LocalAuthentication"] != null)
-            {
-                CreateClaimsPrincipal(context);
 
-                await SaveCustomerDetailsAsync();
-
-                await Next.Invoke(context);
-            }
-            else
+            if (context.Request.Cookies[CookieName] != null)
             {
-                await Next.Invoke(context);
+                var principal = CreateClaimsPrincipal();
+                context.User = principal;
+                await SaveCustomerDetailsAsync(principal);
             }
+
+            await next(context);
         }
 
-        private void CreateClaimsPrincipal(IOwinContext context)
+        private static ClaimsPrincipal CreateClaimsPrincipal()
         {
-            var identity = new ClaimsIdentity("Application");
+            var identity = new ClaimsIdentity(
+                new[]
+                {
+                    new Claim(ClaimTypes.Name, "bookstoreuser"),
+                    new Claim("nameidentifier", UserId),
+                    new Claim("given_name", "Bookstore"),
+                    new Claim("family_name", "User"),
+                    new Claim(ClaimTypes.Role, "Administrators")
+                },
+                CookieAuthenticationDefaults.AuthenticationScheme);
 
-            identity.AddClaim(new Claim(ClaimTypes.Name, "bookstoreuser"));
-            identity.AddClaim(new Claim("nameidentifier", UserId));
-            identity.AddClaim(new Claim("given_name", "Bookstore"));
-            identity.AddClaim(new Claim("family_name", "User"));
-            identity.AddClaim(new Claim(ClaimTypes.Role, "Administrators"));
-
-            context.Request.User = new ClaimsPrincipal(identity);
+            return new ClaimsPrincipal(identity);
         }
 
-        private async Task SaveCustomerDetailsAsync()
+        private async Task SaveCustomerDetailsAsync(ClaimsPrincipal principal)
         {
-            var identity = (ClaimsIdentity)HttpContext.Current.User.Identity;
+            var identity = (ClaimsIdentity)principal.Identity!;
 
             var dto = new CreateOrUpdateCustomerDto(
-                identity.FindFirst("nameidentifier").Value,
-                identity.Name,
-                identity.FindFirst("given_name").Value,
-                identity.FindFirst("family_name").Value);
+                identity.FindFirst("nameidentifier")!.Value,
+                identity.Name!,
+                identity.FindFirst("given_name")!.Value,
+                identity.FindFirst("family_name")!.Value);
 
             await _customerService.CreateOrUpdateCustomerAsync(dto);
         }
